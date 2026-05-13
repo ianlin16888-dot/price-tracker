@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+
+<head>
+    <meta charset="UTF-8">
+    <title>我的珍奶物價追蹤站</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <style>
+        body {
+            font-family: "Microsoft JhengHei", Arial, sans-serif;
+            background: #f5f6fa;
+            padding: 30px;
+        }
+
+        .box {
+            background: white;
+            padding: 30px;
+            border-radius: 16px;
+            max-width: 900px;
+            margin: 0 auto;
+            box-shadow: 0 4px 16px rgba(0,0,0,.1);
+        }
+
+        h1 {
+            color: #e65100;
+        }
+
+        input, button {
+            padding: 10px;
+            margin: 6px 0;
+            width: 100%;
+            box-sizing: border-box;
+        }
+
+        button {
+            background: #ff9800;
+            color: white;
+            border: 0;
+            border-radius: 8px;
+            cursor: pointer;
+        }
+
+        table {
+            width: 100%;
+            margin-top: 20px;
+            border-collapse: collapse;
+        }
+
+        th, td {
+            border-bottom: 1px solid #ddd;
+            padding: 10px;
+            text-align: center;
+        }
+
+        th {
+            background: #fff3e0;
+        }
+    </style>
+</head>
+
+<body>
+    <div class="box">
+        <h1>我的珍奶物價追蹤站</h1>
+        <p>用自己的消費紀錄，觀察珍珠奶茶的價格變化。</p>
+
+        <h2>新增物價資料</h2>
+
+        <form id="priceForm">
+            <input type="date" id="price_date" required>
+            <input type="text" id="product_name" placeholder="商品名稱，例如：珍珠奶茶" required>
+            <input type="number" id="price" placeholder="價格，例如：65" required>
+            <input type="text" id="source" placeholder="資料來源，例如：50嵐菜單">
+            <input type="text" id="note" placeholder="備註，例如：中杯">
+            <button type="submit">新增資料</button>
+        </form>
+
+        <h2>查詢物價紀錄</h2>
+        <input type="text" id="keyword" placeholder="輸入商品名稱搜尋">
+        <button type="button" onclick="loadPrices()">查詢</button>
+
+        <table>
+            <thead>
+                <tr>
+                    <th>日期</th>
+                    <th>商品名稱</th>
+                    <th>價格</th>
+                    <th>來源</th>
+                    <th>備註</th>
+                </tr>
+            </thead>
+            <tbody id="priceList">
+                <tr>
+                    <td colspan="5">資料載入中...</td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+
+    <script>
+        const priceForm = document.getElementById('priceForm');
+        const priceList = document.getElementById('priceList');
+
+        document.addEventListener('DOMContentLoaded', () => {
+            document.getElementById('price_date').value = new Date().toISOString().slice(0, 10);
+            loadPrices();
+        });
+
+        priceForm.addEventListener('submit', async function(e) {
+            e.preventDefault();
+
+            const data = {
+                price_date: document.getElementById('price_date').value,
+                product_name: document.getElementById('product_name').value,
+                price: document.getElementById('price').value,
+                source: document.getElementById('source').value,
+                note: document.getElementById('note').value
+            };
+
+            const res = await fetch('/api/prices', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify(data)
+            });
+
+            const result = await res.json();
+
+            if (result.success) {
+                alert('新增成功');
+                priceForm.reset();
+                document.getElementById('price_date').value = new Date().toISOString().slice(0, 10);
+                loadPrices();
+            } else {
+                alert(result.message || '新增失敗');
+            }
+        });
+
+        async function loadPrices() {
+            const keyword = document.getElementById('keyword').value || '';
+            const res = await fetch('/api/prices?keyword=' + encodeURIComponent(keyword));
+            const result = await res.json();
+
+            if (!result.success) {
+                priceList.innerHTML = '<tr><td colspan="5">讀取失敗</td></tr>';
+                return;
+            }
+
+            if (result.data.length === 0) {
+                priceList.innerHTML = '<tr><td colspan="5">目前沒有資料</td></tr>';
+                return;
+            }
+
+            priceList.innerHTML = result.data.map(row => `
+                <tr>
+                    <td>${row.price_date}</td>
+                    <td>${row.product_name}</td>
+                    <td>${row.price} 元</td>
+                    <td>${row.source || ''}</td>
+                    <td>${row.note || ''}</td>
+                </tr>
+            `).join('');
+        }
+    </script>
+</body>
+
+</html>
